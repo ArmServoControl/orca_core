@@ -288,3 +288,18 @@ def test_full_force_returns_when_a_motor_cooled_during_a_fault_hold(rig):
 
     assert rig.limit("ring_pip") == NORMAL_MA
     assert rig.hand._thermal_ceilings_ma == {}
+
+
+@pytest.mark.parametrize("missing", [0.0, float("nan")])
+def test_fault_policy_does_not_take_a_failed_read_for_a_cooled_motor(rig, missing):
+    _latch_overheat(rig, "index_mcp")
+    motor_id = rig.motor("index_mcp")
+
+    rig.temperatures[motor_id] = missing
+    assert rig.hand.poll_faults() == []
+    assert rig.client.reboot_count == {}
+    assert rig.client.held_off == set(rig.hand.config.motor_ids)
+
+    _poll_until_recovered(rig, "index_mcp")
+    assert rig.client.reboot_count == {motor_id: 1}
+    assert rig.client.held_off == set()

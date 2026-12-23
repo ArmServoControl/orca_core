@@ -811,7 +811,7 @@ class OrcaHand(BaseHand):
         """
         from .hardware.motor_faults import (
             DISABLE_TORQUE, ENABLE_TORQUE, HOLD_OFF, LOG, MotorObservation,
-            NOTIFY, MotorFaultPolicy, REBOOT, RELEASE,
+            NOTIFY, MotorFaultPolicy, REBOOT, RELEASE, usable_temperature,
         )
 
         client = self._motor_client
@@ -848,7 +848,7 @@ class OrcaHand(BaseHand):
                 raw_error=errors.get(int(motor_id)),
                 stop_mask=self._stop_masks.get(int(motor_id)),
                 joint=joint_of.get(int(motor_id)),
-                temperature_c=temps.get(int(motor_id)),
+                temperature_c=usable_temperature(temps.get(int(motor_id))),
                 temperature_limit_c=self._temperature_limits.get(int(motor_id)),
                 torque_enabled=self._torque_enabled,
             )

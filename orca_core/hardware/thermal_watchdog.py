@@ -18,6 +18,8 @@ from typing import Dict, List, Mapping, Optional
 
 import numpy as np
 
+from .motor_faults import usable_temperature
+
 logger = logging.getLogger(__name__)
 
 # Action kinds.
@@ -117,21 +119,21 @@ class ThermalPolicy:
     def update(self, temperatures: Mapping[int, Optional[float]]) -> List[ThermalAction]:
         """Fold in one round of readings; return only what changed or was skipped.
 
-        ``None``, NaN and values <= 0 count as a failed read: the motor client
-        reports 0 for a motor that did not answer, and treating that as "cold"
-        would give a hot motor its full force back.
+        A failed read (see :func:`.motor_faults.usable_temperature`) leaves the
+        motor's force limit as it is.
         """
         actions = []
         for motor_id, temperature in temperatures.items():
             motor_id = int(motor_id)
             state = self._states.setdefault(motor_id, _MotorState())
-            if temperature is None or not math.isfinite(temperature) or temperature <= 0:
+            temperature = usable_temperature(temperature)
+            if temperature is None:
                 actions.append(ThermalAction(SKIP, motor_id, None, state.force_fraction))
                 continue
-            kind = self._advance(state, float(temperature))
+            kind = self._advance(state, temperature)
             if kind is not None:
                 actions.append(
-                    ThermalAction(kind, motor_id, float(temperature), state.force_fraction))
+                    ThermalAction(kind, motor_id, temperature, state.force_fraction))
         return actions
 
     def _advance(self, state: _MotorState, temperature: float) -> Optional[str]:

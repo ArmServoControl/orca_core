@@ -24,6 +24,7 @@ matter mechanically:
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional, Set
@@ -40,6 +41,17 @@ THERMAL = "thermal"
 # and the hand should be powered down rather than driven on.
 POWER = ("input_voltage", "electrical_shock")
 ENCODER = "encoder"
+
+
+def usable_temperature(value: Optional[float]) -> Optional[float]:
+    """``value`` in degC, or ``None`` when it is a failed read.
+
+    Motor clients report 0 for a motor that did not answer; taken literally,
+    a hot motor would look cold.
+    """
+    if value is None or not math.isfinite(value) or value <= 0:
+        return None
+    return float(value)
 
 
 @dataclass(frozen=True)
