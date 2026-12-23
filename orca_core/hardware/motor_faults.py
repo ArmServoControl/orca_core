@@ -24,6 +24,7 @@ matter mechanically:
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional, Set
@@ -40,6 +41,17 @@ THERMAL = "thermal"
 # and the hand should be powered down rather than driven on.
 POWER = ("input_voltage", "electrical_shock")
 ENCODER = "encoder"
+
+
+def usable_temperature(value: Optional[float]) -> Optional[float]:
+    """``value`` in degC, or ``None`` when it is a failed read.
+
+    Motor clients report 0 for a motor that did not answer; taken literally,
+    a hot motor would look cold.
+    """
+    if value is None or not math.isfinite(value) or value <= 0:
+        return None
+    return float(value)
 
 
 @dataclass(frozen=True)
@@ -195,6 +207,11 @@ class MotorFaultPolicy:
     def record(self, motor_id: int) -> MotorFaultRecord:
         return self.records.setdefault(int(motor_id),
                                        MotorFaultRecord(motor_id=int(motor_id)))
+
+    @property
+    def held_motors(self) -> "frozenset[int]":
+        """Motors this policy is currently holding off."""
+        return frozenset(self._held)
 
     def forget_motor(self, motor_id: int) -> None:
         """Clear one motor's reboot history, after someone rebooted it.

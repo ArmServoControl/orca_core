@@ -1,0 +1,227 @@
+# Bionic hand: 25 Feetech STS3215 servos, tendon driven.
+#
+# !! PLACEHOLDER LAYOUT !!
+# Every line marked [CONFIRM] is an assumption. It must be confirmed with the
+# mechanical team before this file is used on the real hand.
+#
+# How to read it: all angles are joint angles in degrees. The first number of
+# a range is the extended/open end, the second is the flexed/closed end.
+
+# Pinned because the hand uses only STS3215 servos. port and baudrate are
+# found at connect time.
+motor_type: feetech_sts
+port: auto
+
+# `type: left` or `type: right` is left out until the side is known. [CONFIRM]
+
+control_mode: current_based_position
+
+# "default" = the STS3215 values in sts_client.py: 1250 mA (50 % torque) in
+# normal use, 500 mA (20 % torque) while calibrating. A number in mA overrides it.
+# [CONFIRM] the tendons and pulleys tolerate these forces.
+max_current: default
+calibration_current: default
+
+# Per-motor temperature protection (orca_core/hardware/thermal_watchdog.py).
+# STS3215 cuts its own torque at 70 degC, so hold_c must stay below that.
+thermal:
+  warn_c: 55              # log a warning
+  derate_start_c: 58      # start lowering the force limit
+  derate_end_c: 66        # force limit reaches min_force_fraction here
+  min_force_fraction: 0.3 # 0.3 = 30 % of max_current
+  hold_c: 68              # hold the motor off (force limit 0)
+  hysteresis_c: 3         # must cool this far below a threshold to undo it
+
+# [CONFIRM] motor IDs, and which servo pulls which joint.
+motor_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+            14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
+
+# Joint names follow ORCA's {finger}_{joint} pattern.
+#
+# Do NOT rename a wrist joint to plain "wrist". ORCA treats that exact name
+# specially (multi-turn mode, its own calibration current), and STS3215 has no
+# multi-turn mode.
+joint_ids:
+- index_mcp
+- index_abd
+- index_pip
+- index_dip
+- middle_mcp
+- middle_abd
+- middle_pip
+- middle_dip
+- ring_mcp
+- ring_abd
+- ring_pip
+- ring_dip
+- pinky_mcp
+- pinky_abd
+- pinky_pip
+- pinky_dip
+- thumb_cmc
+- thumb_abd
+- thumb_mcp
+- thumb_ip
+- palm_arch_1
+- palm_arch_2
+- wrist_flexion
+- wrist_deviation
+- wrist_rotation
+
+# The sign is the direction. Positive: when the motor position reported by
+# orca_core increases, the joint angle increases (flexes). A NEGATIVE ID, e.g.
+# `index_mcp: -1`, means motor 1 is mounted or routed the other way round, so
+# increasing motor position extends the joint. The ID itself is still 1.
+# [CONFIRM] No servo is marked as reversed yet. Check every joint one at a time,
+# at low force, before the first calibration.
+joint_to_motor_map:
+  index_mcp: 1
+  index_abd: 2
+  index_pip: 3
+  index_dip: 4
+  middle_mcp: 5
+  middle_abd: 6
+  middle_pip: 7
+  middle_dip: 8
+  ring_mcp: 9
+  ring_abd: 10
+  ring_pip: 11
+  ring_dip: 12
+  pinky_mcp: 13
+  pinky_abd: 14
+  pinky_pip: 15
+  pinky_dip: 16
+  thumb_cmc: 17
+  thumb_abd: 18
+  thumb_mcp: 19
+  thumb_ip: 20
+  palm_arch_1: 21
+  palm_arch_2: 22
+  wrist_flexion: 23
+  wrist_deviation: 24
+  wrist_rotation: 25
+
+# Range of motion in degrees; commands outside it are clamped.
+# [CONFIRM] every range. Also confirm that each motor covers its joint's full
+# range in LESS THAN ONE TURN: STS3215 cannot count turns. The wrist joints
+# have the widest ranges, so check those first.
+joint_roms:
+  # [CONFIRM] fingers: the same four joints and ranges on all four fingers.
+  index_mcp: [0, 90]
+  index_abd: [-20, 20]
+  index_pip: [0, 100]
+  index_dip: [0, 80]
+  middle_mcp: [0, 90]
+  middle_abd: [-20, 20]
+  middle_pip: [0, 100]
+  middle_dip: [0, 80]
+  ring_mcp: [0, 90]
+  ring_abd: [-20, 20]
+  ring_pip: [0, 100]
+  ring_dip: [0, 80]
+  pinky_mcp: [0, 90]
+  pinky_abd: [-20, 20]
+  pinky_pip: [0, 100]
+  pinky_dip: [0, 80]
+  # [CONFIRM] thumb.
+  thumb_cmc: [-15, 50]
+  thumb_abd: [0, 60]
+  thumb_mcp: [0, 55]
+  thumb_ip: [-10, 80]
+  # [CONFIRM] !! LEAST CERTAIN PART OF THIS FILE !! Whether the palm has two
+  # arch joints at all, where they are, and how far they move. The names
+  # palm_arch_1 and palm_arch_2 are provisional.
+  palm_arch_1: [0, 30]
+  palm_arch_2: [0, 30]
+  # [CONFIRM] wrist, including which direction counts as positive.
+  wrist_flexion: [-70, 80]
+  wrist_deviation: [-20, 30]
+  wrist_rotation: [-80, 80]
+
+# Relaxed open hand: fingers slightly bent, wrist straight.
+# [CONFIRM] estimated, not measured; tune on the real hand.
+neutral_position:
+  index_mcp: 10
+  index_abd: 0
+  index_pip: 15
+  index_dip: 10
+  middle_mcp: 10
+  middle_abd: 0
+  middle_pip: 15
+  middle_dip: 10
+  ring_mcp: 10
+  ring_abd: 0
+  ring_pip: 15
+  ring_dip: 10
+  pinky_mcp: 10
+  pinky_abd: 0
+  pinky_pip: 15
+  pinky_dip: 10
+  thumb_cmc: 0
+  thumb_abd: 30
+  thumb_mcp: 10
+  thumb_ip: 10
+  palm_arch_1: 5
+  palm_arch_2: 5
+  wrist_flexion: 0
+  wrist_deviation: 0
+  wrist_rotation: 0
+
+# Copied from ORCA's v2 hand. [CONFIRM] tune on the real hand.
+calibration_step_size: 0.15
+calibration_step_period: 0.0001
+calibration_num_stable: 10
+calibration_threshold: 0.01
+
+# Each step drives its joints onto a hard stop. As on ORCA's hand: the thumb
+# one joint at a time, then the same joint of all four fingers together, and
+# the wrist last. [CONFIRM] no joint blocks another in this order.
+calibration_sequence:
+- step: 1
+  joints: {thumb_cmc: flex}
+- step: 2
+  joints: {thumb_cmc: extend}
+- step: 3
+  joints: {thumb_abd: flex}
+- step: 4
+  joints: {thumb_abd: extend}
+- step: 5
+  joints: {thumb_mcp: flex}
+- step: 6
+  joints: {thumb_mcp: extend}
+- step: 7
+  joints: {thumb_ip: flex}
+- step: 8
+  joints: {thumb_ip: extend}
+- step: 9
+  joints: {palm_arch_1: flex, palm_arch_2: flex}
+- step: 10
+  joints: {palm_arch_1: extend, palm_arch_2: extend}
+- step: 11
+  joints: {index_abd: flex, middle_abd: flex, ring_abd: flex, pinky_abd: flex}
+- step: 12
+  joints: {index_abd: extend, middle_abd: extend, ring_abd: extend, pinky_abd: extend}
+- step: 13
+  joints: {index_mcp: flex, middle_mcp: flex, ring_mcp: flex, pinky_mcp: flex}
+- step: 14
+  joints: {index_mcp: extend, middle_mcp: extend, ring_mcp: extend, pinky_mcp: extend}
+- step: 15
+  joints: {index_pip: flex, middle_pip: flex, ring_pip: flex, pinky_pip: flex}
+- step: 16
+  joints: {index_pip: extend, middle_pip: extend, ring_pip: extend, pinky_pip: extend}
+- step: 17
+  joints: {index_dip: flex, middle_dip: flex, ring_dip: flex, pinky_dip: flex}
+- step: 18
+  joints: {index_dip: extend, middle_dip: extend, ring_dip: extend, pinky_dip: extend}
+- step: 19
+  joints: {wrist_flexion: flex}
+- step: 20
+  joints: {wrist_flexion: extend}
+- step: 21
+  joints: {wrist_deviation: flex}
+- step: 22
+  joints: {wrist_deviation: extend}
+- step: 23
+  joints: {wrist_rotation: flex}
+- step: 24
+  joints: {wrist_rotation: extend}

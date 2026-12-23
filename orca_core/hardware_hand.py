@@ -134,6 +134,8 @@ class OrcaHand(BaseHand):
         # restoring a ceiling they never had.
         self._fault_torque_held: set = set()
         self._temperature_limits: dict = {}
+        # Force limits (mA) a ThermalWatchdog has in force; 0 means held off.
+        self._thermal_ceilings_ma: Dict[int, float] = {}
         self._motor_lock: RLock = RLock()
         self._uncalibrated_warned: set = set()
         self._single_turn_wrist_warned: bool = False
@@ -809,7 +811,7 @@ class OrcaHand(BaseHand):
         """
         from .hardware.motor_faults import (
             DISABLE_TORQUE, ENABLE_TORQUE, HOLD_OFF, LOG, MotorObservation,
-            NOTIFY, MotorFaultPolicy, REBOOT, RELEASE,
+            NOTIFY, MotorFaultPolicy, REBOOT, RELEASE, usable_temperature,
         )
 
         client = self._motor_client
@@ -846,7 +848,7 @@ class OrcaHand(BaseHand):
                 raw_error=errors.get(int(motor_id)),
                 stop_mask=self._stop_masks.get(int(motor_id)),
                 joint=joint_of.get(int(motor_id)),
-                temperature_c=temps.get(int(motor_id)),
+                temperature_c=usable_temperature(temps.get(int(motor_id))),
                 temperature_limit_c=self._temperature_limits.get(int(motor_id)),
                 torque_enabled=self._torque_enabled,
             )
@@ -864,6 +866,7 @@ class OrcaHand(BaseHand):
             try:
                 if action.kind == REBOOT:
                     client.reboot_motor(action.motor_id)
+                    self._reapply_thermal_ceiling(action.motor_id)
                 elif action.kind == DISABLE_TORQUE:
                     self.disable_torque([action.motor_id])
                 elif action.kind == ENABLE_TORQUE:
@@ -882,7 +885,8 @@ class OrcaHand(BaseHand):
                     # fallback has no ceiling to restore, so releasing it
                     # means giving its torque back - without this it stays
                     # dead after the hand has recovered.
-                    client.release_motor(action.motor_id)
+                    if not self._reapply_thermal_ceiling(action.motor_id):
+                        client.release_motor(action.motor_id)
                     if action.motor_id in self._fault_torque_held:
                         self._fault_torque_held.discard(action.motor_id)
                         if self._torque_enabled:
@@ -890,6 +894,23 @@ class OrcaHand(BaseHand):
             except Exception:
                 logger.exception("%s: %s failed", who, action.kind)
         return actions
+
+    def _fault_held_motors(self) -> "frozenset[int]":
+        """Motors :meth:`poll_faults` is currently holding off."""
+        return self._fault_policy.held_motors if self._fault_policy else frozenset()
+
+    def _reapply_thermal_ceiling(self, motor_id: int) -> bool:
+        """Put back the limit a thermal watchdog has on ``motor_id``.
+
+        Returns ``True`` when that limit is zero, so the motor must stay off.
+        """
+        ceiling = self._thermal_ceilings_ma.get(motor_id)
+        if ceiling is None:
+            return False
+        if ceiling == 0:
+            return self._motor_client.hold_motor_off(motor_id)
+        self._motor_client.write_desired_current([motor_id], np.array([ceiling]))
+        return False
 
     def clear_fault_record(self, motor_id: int) -> None:
         """Forget one motor's reboot history, after a manual reboot.

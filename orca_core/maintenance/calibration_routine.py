@@ -1065,7 +1065,8 @@ def _drive_calibration(
     - If already calibrated (and calibration run is not forcing), skip wrist
       steps — unless the encoder pass is active and the wrist still lacks an
       encoder anchor, in which case the wrist steps run to capture it.
-    - If missing from the sequence, wrist flex/extend steps are appended.
+    - If missing from the sequence, wrist flex/extend steps are appended,
+      unless the hand has no joint named ``wrist``.
     - If force_wrist=True, always include wrist in calibration steps.
     - `wrist_calibrated` turns true only once both wrist limits are captured;
       a persisted flag without stored wrist limits is treated as uncalibrated.
@@ -1117,7 +1118,7 @@ def _drive_calibration(
         calibration_sequence = [
             step for step in calibration_sequence if WRIST not in step[JOINTS]
         ]
-    elif not wrist_in_sequence:
+    elif not wrist_in_sequence and wrist_motor_id is not None:
         calibration_sequence.append(
             {STEP: len(calibration_sequence) + 1, JOINTS: {WRIST: FLEX}}
         )
