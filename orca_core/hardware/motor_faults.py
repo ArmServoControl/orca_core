@@ -196,6 +196,11 @@ class MotorFaultPolicy:
         return self.records.setdefault(int(motor_id),
                                        MotorFaultRecord(motor_id=int(motor_id)))
 
+    @property
+    def held_motors(self) -> "frozenset[int]":
+        """Motors this policy is currently holding off."""
+        return frozenset(self._held)
+
     def forget_motor(self, motor_id: int) -> None:
         """Clear one motor's reboot history, after someone rebooted it.
 

@@ -47,6 +47,7 @@ from .hardware.sensing.constants import (
     DEFAULT_SENSOR_PORT,
     DEFAULT_FINGER_TO_SENSOR_ID,
 )
+from .hardware.thermal_watchdog import ThermalConfig
 from .joint_position import OrcaJointPositions
 from .utils.utils import get_model_path, read_yaml, write_yaml_atomic
 
@@ -571,6 +572,8 @@ class OrcaHandConfig(BaseHandConfig):
     # See _parse_joint_control_gains() for the layering.
     joint_gains_all: Dict[str, float] = field(default_factory=dict)
     joint_gains_overrides: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    # Thresholds of the opt-in thermal watchdog, from the 'thermal' block.
+    thermal: ThermalConfig = field(default_factory=ThermalConfig)
 
     def joint_gains_for(self, joint: str) -> JointGains:
         """Gains the closed-loop controller uses for ``joint``, with every
@@ -839,6 +842,11 @@ class OrcaHandConfig(BaseHandConfig):
             )
             kwargs["joint_gains_all"] = gains_all
             kwargs["joint_gains_overrides"] = overrides
+        if "thermal" in config:
+            try:
+                kwargs["thermal"] = ThermalConfig.from_dict(config["thermal"])
+            except ValueError as exc:
+                raise HandConfigValidationError(str(exc)) from None
 
         return kwargs, config
 
